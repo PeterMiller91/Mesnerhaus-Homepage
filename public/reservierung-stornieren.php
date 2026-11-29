@@ -35,11 +35,11 @@ if ($valid) {
             return $d['items'][$i];
         });
         if ($r && !empty($r['_changed'])) {           // E-Mails erst nach Freigabe der Sperre
+            rv_queue('guest_cancel', ['r' => $r]);
+            rv_queue('owner', ['r' => $r, 'what' => 'Storniert vom Gast']);
             rv_queue('push', ['kind' => 'storno', 'title' => 'Storniert vom Gast',
                 'body' => rv_date_de($r['date']) . ', ' . $r['time'] . ' Uhr · ' . (int)$r['persons'] . ' P. · ' . $r['name'],
                 'url' => '/reservierungen/verwaltung/?day=' . $r['date']]);
-            rv_queue('owner', ['r' => $r, 'what' => 'Storniert vom Gast']);
-            rv_queue('guest_cancel', ['r' => $r]);
             $kick = true;
         }
         if ($r) $msg = 'Ihre Reservierung wurde storniert. Danke, dass Sie Bescheid gegeben haben!';

@@ -571,18 +571,45 @@ function rv_queue_run(int $max = 30): int {
         });
         if (!is_array($job)) break;
         $d = (array)($job['data'] ?? []);
-        switch ($job['type'] ?? '') {
-            case 'guest_confirm': rv_mail_guest_confirm((array)$d['r']); break;
-            case 'guest_cancel':  rv_mail_guest_cancel((array)$d['r']); break;
-            case 'owner':         rv_mail_owner((array)$d['r'], (string)($d['what'] ?? '')); break;
-            case 'push':          rv_push_notify((string)$d['kind'], (string)$d['title'], (string)$d['body'], (string)($d['url'] ?? '')); break;
+        $type = (string)($job['type'] ?? '');
+        $GLOBALS['rv_queue_current'] = $type;
+        $ok = false; $err = '';
+        try {        // ein Fehler (z. B. beim Push) darf die übrigen Aufträge nicht aufhalten
+            switch ($type) {
+                case 'guest_confirm': $ok = rv_mail_guest_confirm((array)$d['r']); break;
+                case 'guest_cancel':  $ok = rv_mail_guest_cancel((array)$d['r']); break;
+                case 'owner':         $ok = rv_mail_owner((array)$d['r'], (string)($d['what'] ?? '')); break;
+                case 'push':          $res = rv_push_notify((string)$d['kind'], (string)$d['title'], (string)$d['body'], (string)($d['url'] ?? ''));
+                                      $ok = empty($res['failed']); if (!$ok) $err = (int)$res['failed'] . ' Gerät(e) nicht erreicht'; if (empty($res['sent']) && $ok) $err = 'kein Gerät angemeldet'; break;
+                default:              $err = 'Unbekannter Auftrag';
+            }
+            if (!$ok && $err === '') $err = (string)($GLOBALS['rv_mail_error'] ?? '') ?: 'fehlgeschlagen';
+        } catch (Throwable $e) {
+            $err = get_class($e) . ': ' . $e->getMessage();
         }
+        rv_queue_log($type, $ok, $err);
         $n++;
     }
+    $GLOBALS['rv_queue_current'] = '';
     flock($lf, LOCK_UN);
     fclose($lf);
     return $n;
 }
+
+/* Protokoll der Warteschlange (letzte 20 Aufträge), sichtbar in den Einstellungen */
+function rv_queue_log(string $type, bool $ok, string $err): void {
+    $names = ['guest_confirm' => 'Bestätigung an Gast', 'guest_cancel' => 'Storno an Gast', 'owner' => 'Info an Betrieb', 'push' => 'Push'];
+    $log = rv_read_json('resv-queue-log', []);
+    array_unshift($log, ['at' => date('c'), 'what' => $names[$type] ?? $type, 'ok' => $ok, 'error' => substr($err, 0, 200)]);
+    rv_write_json('resv-queue-log', array_slice($log, 0, 20));
+}
+// Auch harte Abbrüche (Zeitlimit, Speicher) protokollieren
+register_shutdown_function(function () {
+    $e = error_get_last();
+    if (!empty($GLOBALS['rv_queue_current']) && $e && in_array($e['type'], [E_ERROR, E_CORE_ERROR, E_COMPILE_ERROR, E_USER_ERROR], true)) {
+        rv_queue_log((string)$GLOBALS['rv_queue_current'], false, 'Abbruch: ' . $e['message']);
+    }
+});
 
 function rv_short(array $r): string {
     return date('d.m.', strtotime((string)$r['date'])) . ' ' . $r['time'] . ' · ' . (int)$r['persons'] . ' P. · ' . $r['name'];

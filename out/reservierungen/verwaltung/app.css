@@ -559,3 +559,15 @@ dialog.month-dlg{width:min(640px,calc(100vw - 16px))}
   .gal-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
   .fx-range input{width:72px}
 }
+
+/* Automatisch zuweisen: Bereich wählen */
+.area-pick{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:12px}
+.area-btn{display:flex;flex-direction:column;gap:4px;align-items:flex-start;padding:16px;border-radius:14px;border:1.5px solid var(--line);background:#fff;text-align:left;min-height:80px}
+.area-btn b{font-size:18px;font-family:var(--serif)}
+.area-btn span{font-size:13px;color:var(--muted)}
+.area-btn:hover:not(:disabled){border-color:var(--brand-dark);background:var(--pale)}
+.area-btn:disabled{opacity:.5}
+/* Warteschlange in den Einstellungen */
+.queue{border-top:1px solid var(--line);padding-top:10px}
+.queue-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.queue-head .btn{margin-left:auto}

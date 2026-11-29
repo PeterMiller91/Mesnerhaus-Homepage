@@ -169,7 +169,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
         $users = array_map(function ($id, $u) { return ['id' => $id, 'name' => $u['name'], 'role' => $u['role']]; }, array_keys(rv_users()), rv_users());
         $c = tk_config();
         $mail = ['mode' => rv_mail_mode(), 'from' => rv_mail_from(), 'smtp_host' => (string)($c['smtp_host'] ?? ''), 'smtp_port' => (int)($c['smtp_port'] ?? 0),
-                 'log' => rv_read_json('resv-maillog', [])];
+                 'log' => rv_read_json('resv-maillog', []), 'queue' => rv_queue_count(), 'queue_log' => rv_read_json('resv-queue-log', [])];
         out(200, ['ok' => true, 'settings' => $s, 'users' => $users, 'mail' => $mail]);
     }
 
@@ -296,11 +296,24 @@ if ($act === 'assign') {
     out(!empty($res['ok']) ? 200 : 400, ['ok' => !empty($res['ok'])]);
 }
 
+if ($act === 'queue_run') {
+    @set_time_limit(180);
+    $n = rv_queue_run();
+    out(200, ['ok' => true, 'done' => $n, 'queue' => rv_queue_count(), 'queue_log' => rv_read_json('resv-queue-log', []),
+        'log' => rv_read_json('resv-maillog', []), 'message' => $n ? $n . ' Auftrag/Aufträge verarbeitet.' : 'Nichts in der Warteschlange.']);
+}
+
 if ($act === 'auto_assign') {
     $date = (string)($in['date'] ?? '');
     if (!rv_valid_date($date)) out(400, ['ok' => false]);
-    $res = rv_with_lock(function () use ($date, $s) {
+    // Bereich muss gewählt werden (z. B. Gaststube oder Terrasse)
+    $plan0 = rv_plan(); $area = (string)($in['area'] ?? '');
+    $areaName = '';
+    foreach ($plan0['areas'] as $a) if ($a['id'] === $area) $areaName = $a['name'];
+    if ($areaName === '') out(400, ['ok' => false, 'message' => 'Bitte zuerst den Bereich wählen.']);
+    $res = rv_with_lock(function () use ($date, $s, $area) {
         $d = rv_load(); $plan = rv_plan(); $dur = (int)$s['duration'];
+        $plan['tables'] = array_values(array_filter($plan['tables'], function ($t) use ($area) { return $t['area'] === $area; }));
         $idx = array_keys(array_filter($d['items'], function ($r) use ($date) {
             return $r['date'] === $date && in_array($r['status'], RV_ACTIVE, true) && empty($r['tables']);
         }));
@@ -327,7 +340,7 @@ if ($act === 'auto_assign') {
         if ($done) rv_save($d);
         return ['done' => $done, 'left' => $left];
     });
-    $msg = $res['done'] ? $res['done'] . ' zugewiesen.' : 'Nichts zuzuweisen.';
+    $msg = $res['done'] ? $res['done'] . ' zugewiesen (' . $areaName . ').' : 'Nichts zuzuweisen.';
     if ($res['left']) $msg .= ' Kein passender Tisch frei für: ' . implode(', ', $res['left']) . '.';
     out(200, ['ok' => true, 'message' => $msg]);
 }

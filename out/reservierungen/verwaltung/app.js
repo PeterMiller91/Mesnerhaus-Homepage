@@ -807,6 +807,7 @@
           return '<li>' + esc(new Date(l.at).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })) + ' · ' + esc(l.what) + ' an ' + esc(l.to) + ': ' +
             (l.ok ? '<b style="color:var(--ok-fg)">angenommen</b>' : '<b style="color:var(--err)">fehlgeschlagen</b> ' + esc(l.error)) + '</li>';
         }).join('') + '</ul></div>' : '<p class="hint">Noch keine Versuche protokolliert.</p>') +
+        '<div data-queuebox>' + queueBox(j.mail) + '</div>' +
         '</fieldset>';
       var dlg = dialog('Einstellungen', body, '<button type="button" class="btn ghost" data-close2>Abbrechen</button><button type="submit" class="btn primary">Speichern</button>');
       var drawClosed = function () {
@@ -823,6 +824,17 @@
           api('POST', { action: 'user_password', id: b.dataset.setpw, new: inp.value }).then(function (r) { if (r.ok) { inp.value = ''; toast(r.message); } else showErr(dlg, r.message || 'Fehler'); });
         });
       });
+      var bindQueue = function () {
+        var qb = $('[data-queuerun]', dlg); if (!qb) return;
+        qb.addEventListener('click', function () {
+          qb.disabled = true; qb.textContent = 'Wird gesendet …';
+          api('POST', { action: 'queue_run' }).then(function (r) {
+            $('[data-queuebox]', dlg).innerHTML = queueBox({ queue: r.queue, queue_log: r.queue_log }) + '<p class="alert ' + (r.ok ? 'ok' : 'err') + '">' + esc(r.message || 'Fehler') + '</p>';
+            bindQueue();
+          });
+        });
+      };
+      bindQueue();
       $('[data-testmail]', dlg).addEventListener('click', function (e) {
         var b = e.currentTarget, res = $('[data-testres]', dlg);
         b.disabled = true; b.textContent = 'Wird gesendet …';
@@ -846,6 +858,17 @@
         api('POST', { action: 'settings', settings: n }).then(function (r) { if (r.ok) { dlg.close(); toast('Einstellungen gespeichert'); after(r); } else showErr(dlg, r.message || 'Fehler'); });
       });
     });
+  }
+
+  // Warteschlange für E-Mails und Push (Einstellungen → E-Mail-Versand)
+  function queueBox(m) {
+    var log = m.queue_log || [];
+    return '<div class="queue"><div class="queue-head"><b>Warteschlange:</b> ' + (m.queue ? '<span style="color:var(--warn)">' + m.queue + ' wartend</span>' : 'leer') +
+      '<button type="button" class="btn small ghost" data-queuerun>Jetzt senden</button></div>' +
+      (log.length ? '<ul class="hint" style="margin:6px 0 0;padding-left:18px">' + log.slice(0, 6).map(function (l) {
+        return '<li>' + esc(new Date(l.at).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })) + ' · ' + esc(l.what) + ': ' +
+          (l.ok ? '<b style="color:var(--ok-fg)">erledigt</b>' + (l.error ? ' (' + esc(l.error) + ')' : '') : '<b style="color:var(--err)">Fehler</b> ' + esc(l.error)) + '</li>';
+      }).join('') + '</ul>' : '<p class="hint" style="margin-top:4px">Noch nichts verarbeitet.</p>') + '</div>';
   }
 
   /* ── E-Mail-Vorlagen (Admin) ────────────────────────────── */
@@ -1196,6 +1219,33 @@
     });
   }
 
+  // Automatisch zuweisen: Bereich (z. B. Gaststube oder Terrasse) muss gewählt werden
+  function openAutoAssign() {
+    var d = S.data, plan = d.plan;
+    var open = d.items.filter(function (r) { return isActive(r) && !(r.tables || []).length; });
+    if (!open.length) { toast('Alle Reservierungen dieses Tages haben schon einen Tisch.'); return; }
+    var guests = open.reduce(function (n, r) { return n + r.persons; }, 0);
+    var body = '<p>' + open.length + (open.length === 1 ? ' Reservierung' : ' Reservierungen') + ' ohne Tisch (' + guests + ' Gäste). <b>Wohin sollen sie?</b></p>' +
+      '<div class="area-pick">' + plan.areas.map(function (a) {
+        var ts = plan.tables.filter(function (t) { return t.area === a.id; });
+        var seats = ts.reduce(function (n, t) { return n + (+t.seats); }, 0);
+        return '<button type="button" class="area-btn" data-aa="' + esc(a.id) + '"' + (ts.length ? '' : ' disabled') + '><b>' + esc(a.name) + '</b><span>' +
+          ts.length + ' Tische · ' + seats + ' Plätze</span></button>';
+      }).join('') + '</div>' +
+      '<p class="hint" style="margin-top:10px">Es werden nur Tische im gewählten Bereich vergeben, die zur jeweiligen Uhrzeit frei sind.</p>';
+    var dlg = dialog('Automatisch zuweisen', body, '<button type="button" class="btn ghost" data-close2>Abbrechen</button>');
+    $('[data-close2]', dlg).addEventListener('click', function () { dlg.close(); });
+    $$('[data-aa]', dlg).forEach(function (b) {
+      b.addEventListener('click', function () {
+        b.disabled = true;
+        api('POST', { action: 'auto_assign', date: S.date, area: b.dataset.aa }).then(function (j) {
+          if (!j.ok) { b.disabled = false; showErr(dlg, j.message || 'Fehler'); return; }
+          dlg.close(); toast(j.message || 'Fertig'); S.area = b.dataset.aa; after(j);
+        });
+      });
+    });
+  }
+
   function toggleAssign(tid) {
     var r = S.data.items.filter(function (x) { return x.id === S.assign; })[0];
     if (!r) { S.assign = null; render(); return; }
@@ -1224,10 +1274,7 @@
       return true;
     }
     if (act === 'assigndone') { S.assign = null; render(); return true; }
-    if (act === 'autoassign') {
-      api('POST', { action: 'auto_assign', date: S.date }).then(function (j) { toast(j.message || 'Fertig'); after(j); });
-      return true;
-    }
+    if (act === 'autoassign') { openAutoAssign(); return true; }
     if (act === 'editplan') { S.edit = JSON.parse(JSON.stringify(S.data.plan)); S.sel = null; S.assign = null; render(); return true; }
     if (act === 'cancelplan') { S.edit = null; S.sel = null; render(); return true; }
     if (act === 'addtable') {

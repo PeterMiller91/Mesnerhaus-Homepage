@@ -120,7 +120,7 @@ In der Verwaltung oben **„Übersicht“ | „Tischplan“** umschalten (Handy:
 - **Freien Tisch antippen** → eine Reservierung ohne Tisch zuweisen oder „Neue Reservierung hier“.
 - **Zuweisen per Liste:** Unter dem Plan stehen alle Reservierungen „Ohne Tisch“. Eine antippen, dann einen oder
   mehrere Tische im Plan antippen (zusammengestellte Tische für Gruppen), „Fertig“.
-- **Automatisch zuweisen:** verteilt alle offenen Reservierungen des Tages auf den kleinsten passenden freien Tisch,
+- **Automatisch zuweisen:** fragt zuerst nach dem Bereich (z. B. Gaststube oder Terrasse) und vergibt nur Tische dort; verteilt alle offenen Reservierungen des Tages auf den kleinsten passenden freien Tisch,
   notfalls auf zwei Tische im selben Bereich.
 - Im Bearbeiten-Dialog einer Reservierung gibt es ebenfalls die Tischauswahl. Zu dieser Zeit belegte Tische sind grau.
 - **Doppelbelegungen** (gleicher Tisch, überlappende Zeit) lehnt der Server ab.
@@ -149,6 +149,10 @@ werden nicht dabei verschickt, sondern in eine Warteschlange (`resv-queue.php` i
 und direkt danach von `/api/queue.php` abgearbeitet. Den Anstoß gibt der Browser im Hintergrund
 (nach der Buchung, nach dem Speichern, beim Storno-Link), außerdem die Verwaltungs-App bei jedem
 Aktualisieren, falls noch etwas wartet. Ergebnis jeder E-Mail: Einstellungen → E-Mail-Versand.
+
+Jeder Auftrag läuft einzeln abgesichert (ein Fehler beim Push hält keine E-Mail auf), E-Mails kommen vor dem Push.
+**Prüfen:** Einstellungen → E-Mail-Versand → **Warteschlange** zeigt „wartend“ und die letzten Aufträge mit Ergebnis;
+„Jetzt senden“ arbeitet sie sofort ab. Fehlermeldungen der E-Mails stehen darüber bei „Letzte Versuche“.
 
 Optional (falls Plesk „Geplante Aufgaben“ erlaubt): jede Minute `https://mesnerhausarmesberg.de/api/queue.php` abrufen lassen.
 

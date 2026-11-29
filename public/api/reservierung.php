@@ -100,11 +100,11 @@ if ($result === null) out(409, ['ok' => false, 'full' => true, 'message' => 'Die
 if ($result === false) out(500, ['ok' => false, 'message' => 'Speichern fehlgeschlagen. Bitte rufen Sie uns an.']);
 
 // Antwort sofort an den Gast; E-Mails und Push kommen in die Warteschlange (Versand über /api/queue.php)
+rv_queue('guest_confirm', ['r' => $result]);
+rv_queue('owner', ['r' => $result, 'what' => 'Neue Online-Reservierung']);
 rv_queue('push', ['kind' => 'neu', 'title' => 'Neue Reservierung',
     'body' => rv_date_de($date) . ', ' . $time . ' Uhr · ' . $persons . ($persons === 1 ? ' Person' : ' Personen') . ' · ' . $name,
     'url' => '/reservierungen/verwaltung/?day=' . $date]);
-rv_queue('guest_confirm', ['r' => $result]);
-rv_queue('owner', ['r' => $result, 'what' => 'Neue Online-Reservierung']);
 out(200, [
     'ok' => true,
     'message' => 'Ihr Tisch ist reserviert: ' . rv_date_de($date) . ' um ' . $time . ' Uhr für ' . $persons . ($persons === 1 ? ' Person.' : ' Personen.'),
