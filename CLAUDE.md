@@ -45,7 +45,7 @@ node scripts/convert-images.mjs  # convert new source images to WebP
 
 **Styling.** Tailwind v4 — no `tailwind.config.ts`. All design tokens (colors, fonts) are declared in `src/app/globals.css` under `@theme inline`. CSS animation keyframes (`fadeUp`, `scaleIn`, `float`, etc.) and utility classes (`card-hover`, `img-zoom-wrap`, `link-underline`) also live there.
 
-**Fonts.** Loaded via `next/font/google` in `src/app/layout.tsx`: Great Vibes (script wordmark), Playfair Display (headings), Lato (body). Exposed as CSS variables `--font-great-vibes`, `--font-playfair`, `--font-lato`.
+**Fonts.** Loaded via `next/font/google` in `src/app/layout.tsx`: Great Vibes (script wordmark), Playfair Display (headings), Lato (body). Exposed as CSS variables `--font-great-vibes`, `--font-playfair`, `--font-lato`. Lato uses `display: "optional"` (body text must not reflow when the font arrives late; CLS), the others `swap`. `next.config.ts` has `experimental.inlineCss` (no render-blocking CSS request; FCP on mobile ~1.8 s → 1.0 s), so the cookie banner uses the system font to avoid a font-swap layout shift. The `OnlineBooking` loading placeholder matches the final form height (no CLS).
 
 **Images.** Source photos live in `../Bilder/` (outside the Next.js project root). `scripts/convert-images.mjs` uses `sharp` to produce responsive WebP files at multiple widths into `public/images/`. These WebP files are committed to git and included in `out/`. Always use `<picture>` with `srcSet` per breakpoint — do not use `next/image` optimization (it is disabled).
 

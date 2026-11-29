@@ -76,7 +76,8 @@ export default function OnlineBooking() {
     return () => { alive = false; setSlots(null); };
   }, [day, persons, mode]);
 
-  if (mode === "loading") return <div className="h-80 rounded-xl bg-white/60 animate-pulse" aria-busy="true" />;
+  // Platzhalter so hoch wie das fertige Formular, damit nichts springt (Layout-Verschiebung)
+  if (mode === "loading") return <div className="h-[643px] md:h-[554px] rounded-xl bg-[var(--color-brand-pale)]/60 animate-pulse" aria-busy="true" />;
   if (mode === "fallback") return <ReservationForm />;
   if (mode === "paused") {
     return (

@@ -22,7 +22,7 @@ const lato = Lato({
   weight: ["400", "700"],
   subsets: ["latin"],
   variable: "--font-lato",
-  display: "swap",
+  display: "optional",
 });
 
 export const viewport: Viewport = {

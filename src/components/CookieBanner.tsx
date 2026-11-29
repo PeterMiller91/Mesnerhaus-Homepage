@@ -42,8 +42,9 @@ export default function CookieBanner() {
     <div data-cb-pre={pre ? "" : undefined} className="fixed inset-x-0 bottom-0 z-[200] p-3 sm:p-5 pointer-events-none"
       style={{ paddingBottom: "max(12px, env(safe-area-inset-bottom))" }}>
       <div ref={dialog} tabIndex={-1} role="dialog" aria-modal="false" aria-labelledby="cb-title" aria-describedby="cb-text"
+        style={{ fontFamily: "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif" }}
         className="pointer-events-auto mx-auto max-w-2xl bg-white text-[var(--color-dark)] rounded-2xl border border-[var(--color-line)] shadow-[0_12px_48px_rgba(0,0,0,.22)] p-5 sm:p-6 outline-none max-h-[85vh] overflow-y-auto">
-        <h2 id="cb-title" className="text-lg font-bold mb-2" style={{ fontFamily: "var(--font-playfair)" }}>
+        <h2 id="cb-title" className="text-lg font-bold mb-2">
           Datenschutz-Einstellungen
         </h2>
         <p id="cb-text" className="text-sm text-[var(--color-mid)] leading-relaxed">
